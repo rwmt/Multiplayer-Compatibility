@@ -149,8 +149,12 @@ namespace Multiplayer.Compat
             type = AccessTools.TypeByName("VEF.AnimalBehaviours.CompDiseasesAfterPeriod");
             MpCompat.RegisterLambdaMethod(type, "GetGizmos", 0).SetDebugOnly();
 
-            type = AccessTools.TypeByName("VEF.AnimalBehaviours.Pawn_GetGizmos_Patch");
-            MpCompat.RegisterLambdaDelegate(type, "Postfix", 1);
+            // Current VEF builds the draftable animal gizmos outside the Harmony postfix.
+            type = AccessTools.TypeByName("VEF.AnimalBehaviours.AnimalBehavioursPawnGizmos");
+            if (type != null)
+                MpCompat.RegisterLambdaDelegate(type, "GetGizmos", 0);
+            else
+                MpCompat.RegisterLambdaDelegate("VEF.AnimalBehaviours.Pawn_GetGizmos_Patch", "Postfix", 1);
         }
 
         private static void PatchKCSG()
