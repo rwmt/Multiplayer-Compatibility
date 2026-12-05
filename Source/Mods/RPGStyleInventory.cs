@@ -17,10 +17,14 @@ namespace Multiplayer.Compat
     class RPGStyleInventory
     {
         private static Type tabType;
+        private static AccessTools.FieldRef<ITab_Pawn_Gear, Pawn> cachedPawnField;
 
         public RPGStyleInventory(ModContentPack mod)
         {
             tabType = AccessTools.TypeByName("Sandy_Detailed_RPG_Inventory.Sandy_Detailed_RPG_GearTab");
+            // Revamped versions act on the pawn the tab last drew, which a tab built by the sync worker does not have.
+            if (AccessTools.DeclaredField(tabType, "cachedPawn") is { } cachedPawn)
+                cachedPawnField = AccessTools.FieldRefAccess<ITab_Pawn_Gear, Pawn>(cachedPawn);
 
             MP.RegisterSyncWorker<ITab_Pawn_Gear>(SyncITab, tabType);
 
@@ -44,8 +48,17 @@ namespace Multiplayer.Compat
 
         private static void SyncITab(SyncWorker sync, ref ITab_Pawn_Gear gearITab)
         {
-            if (!sync.isWriting)
+            if (sync.isWriting)
+            {
+                if (cachedPawnField != null)
+                    sync.Write(cachedPawnField(gearITab) ?? Find.Selector.SingleSelectedThing as Pawn);
+            }
+            else
+            {
                 gearITab = Activator.CreateInstance(tabType) as ITab_Pawn_Gear;
+                if (cachedPawnField != null)
+                    cachedPawnField(gearITab) = sync.Read<Pawn>();
+            }
         }
     }
 }
