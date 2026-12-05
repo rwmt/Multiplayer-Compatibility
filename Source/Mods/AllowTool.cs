@@ -166,13 +166,16 @@ namespace Multiplayer.Compat
                 type = method.DeclaringType;
                 innerClassJobField = AccessTools.FieldRefAccess<Job>(type, "job");
                 innerClassWorkGiverField = AccessTools.FieldRefAccess<WorkGiver_Scanner>(type, "giver");
+                // Older compilers capture the pawn and target in a parent closure; newer ones (the 1.7 builds) put
+                // every captured variable in the lambda's own closure.
                 var parentField = AccessTools.GetDeclaredFields(type).FirstOrDefault(t => t.FieldType.Name.StartsWith("<>c__DisplayClass"));
-                innerClassParentField = AccessTools.FieldRefAccess<object, object>(parentField);
+                if (parentField != null)
+                    innerClassParentField = AccessTools.FieldRefAccess<object, object>(parentField);
 
                 MP.RegisterSyncMethod(method).SetContext(SyncContext.QueueOrder_Down);
                 MP.RegisterSyncWorker<object>(SyncFinishOffInnerClass, type, shouldConstruct: true);
 
-                innerParentType = parentField.FieldType;
+                innerParentType = parentField?.FieldType ?? type;
                 parentInnerClassPawnField = AccessTools.FieldRefAccess<Pawn>(innerParentType, "selPawn");
                 parentInnerClassTargetField = AccessTools.FieldRefAccess<Thing>(innerParentType, "target");
             }
@@ -386,7 +389,7 @@ namespace Multiplayer.Compat
         {
             if (sync.isWriting)
             {
-                var parent = innerClassParentField(obj);
+                var parent = innerClassParentField == null ? obj : innerClassParentField(obj);
                 sync.Write(parentInnerClassPawnField(parent));
                 sync.Write(parentInnerClassTargetField(parent));
             }
@@ -399,14 +402,15 @@ namespace Multiplayer.Compat
                     // We just assume it's always held, as otherwise the method wouldn't get synced in the first place for friendlies anyway.
                     shiftHeldState = true;
 
-                    var parent = Activator.CreateInstance(innerParentType);
-                
+                    var parent = innerClassParentField == null ? obj : Activator.CreateInstance(innerParentType);
+
                     var pawn = sync.Read<Pawn>();
                     var target = sync.Read<Thing>();
                     parentInnerClassPawnField(parent) = pawn;
                     parentInnerClassTargetField(parent) = target;
 
-                    innerClassParentField(obj) = parent;
+                    if (innerClassParentField != null)
+                        innerClassParentField(obj) = parent;
 
                     var workGiver = (WorkGiver_Scanner)createWorkGiverInstance(null);
                     innerClassWorkGiverField(obj) = workGiver;
