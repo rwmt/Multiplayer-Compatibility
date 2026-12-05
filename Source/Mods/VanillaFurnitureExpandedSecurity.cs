@@ -82,8 +82,15 @@ namespace Multiplayer.Compat
             // The mod's Harmony patches on Building_TurretGun call comp.Reset()
             // on the UI side. Cancel them in interface - they'll run via sync.
             {
-                PatchingUtilities.PatchCancelInInterface(
-                    "VFESecurity.Building_TurretGun_OrderAttack_Patch:Prefix");
+                // 1.6 builds reset in a prefix, 1.7 builds in a postfix. Harmony runs the postfix even when
+                // Multiplayer's sync prefix skips OrderAttack in the interface.
+                var orderAttackPatch = AccessTools.TypeByName("VFESecurity.Building_TurretGun_OrderAttack_Patch");
+                var orderAttackReset = AccessTools.DeclaredMethod(orderAttackPatch, "Postfix")
+                    ?? AccessTools.DeclaredMethod(orderAttackPatch, "Prefix");
+                if (orderAttackReset != null)
+                    PatchingUtilities.PatchCancelInInterface(orderAttackReset);
+                else
+                    Log.Error("MPCompat :: Could not find VFE Security's OrderAttack patch");
                 PatchingUtilities.PatchCancelInInterface(
                     "VFESecurity.Building_TurretGun_ResetForcedTarget_Patch:Prefix");
             }
@@ -100,7 +107,9 @@ namespace Multiplayer.Compat
         /// </summary>
         private static bool PreStartTransition(object __instance, bool submerge)
         {
-            if (!MP.IsInMultiplayer)
+            // From the interface, let the original run: Multiplayer's sync is inside its body, and turns the call
+            // into a command. Skipping it here would transition only the presser's barrier.
+            if (!MP.IsInMultiplayer || !MP.IsExecutingSyncCommand)
                 return true;
 
             var comp = __instance;
