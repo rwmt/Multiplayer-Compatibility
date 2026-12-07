@@ -6,9 +6,11 @@ using Verse;
 
 namespace Multiplayer.Compat
 {
-    /// <summary>Hospitality by Orion</summary>
+    /// <summary>Hospitality by Orion, and Hospitality (Continued) by Zaljerem</summary>
     /// <see href="https://github.com/OrionFive/Hospitality"/>
     /// <see href="https://steamcommunity.com/workshop/filedetails/?id=753498552"/>
+    /// <see href="https://github.com/Zaljerem/Hospitality"/>
+    /// <see href="https://steamcommunity.com/workshop/filedetails/?id=3509486825"/>
     [MpCompatFor("Orion.Hospitality")]
     public class Hospitality
     {
@@ -55,8 +57,11 @@ namespace Multiplayer.Compat
                 type = AccessTools.TypeByName("Hospitality.Utilities.RelationUtility");
                 relationCacheField = AccessTools.StaticFieldRefAccess<IDictionary>(AccessTools.DeclaredField(type, "relationCache"));
 
+                // Hospitality (Continued) has no travelDaysCache. It keeps travel times in travelTicksCache and resets it on each new game.
                 type = AccessTools.TypeByName("Hospitality.Utilities.GenericUtility");
-                travelDaysCacheField = AccessTools.StaticFieldRefAccess<IDictionary>(AccessTools.DeclaredField(type, "travelDaysCache"));
+                var travelDaysCacheInfo = AccessTools.DeclaredField(type, "travelDaysCache");
+                if (travelDaysCacheInfo != null)
+                    travelDaysCacheField = AccessTools.StaticFieldRefAccess<IDictionary>(travelDaysCacheInfo);
 
                 type = AccessTools.TypeByName("Hospitality.Utilities.GuestUtility");
                 relatedCacheField = AccessTools.StaticFieldRefAccess<IDictionary>(AccessTools.DeclaredField(type, "relatedCache"));
@@ -106,7 +111,7 @@ namespace Multiplayer.Compat
             // GenericUtility
             // This one probably doesn't need clearing, but it will just keep on filling up with
             // more data each time someone desyncs, or a game is loaded, etc.
-            travelDaysCacheField().Clear();
+            travelDaysCacheField?.Invoke().Clear();
 
             // GuestUtility
             relatedCacheField().Clear();
