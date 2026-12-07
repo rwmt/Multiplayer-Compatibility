@@ -1,6 +1,9 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using Multiplayer.API;
+using RimWorld;
 using Verse;
 
 namespace Multiplayer.Compat
@@ -55,6 +58,7 @@ namespace Multiplayer.Compat
                 "MoreFactionInteraction.IncidentWorker_MysticalShaman",
                 "MoreFactionInteraction.IncidentWorker_ReverseTradeRequest",
                 "MoreFactionInteraction.IncidentWorker_RoadWorks",
+                "MoreFactionInteraction.MoreFactionWar.IncidentWorker_WoundedCombatants",
             };
 
             foreach (var typeName in typeNames)
@@ -65,6 +69,22 @@ namespace Multiplayer.Compat
 
             // Caravan -> Help with Crops
             MP.RegisterSyncMethod(AccessTools.Method("MoreFactionInteraction.World_Incidents.WorldObjectComp_SettlementBumperCropComp:NotifyCaravanArrived"));
+
+            // More Faction Interaction puts Faction.GetHashCode() into the random seed of the first event from each faction.
+            // Faction has no GetHashCode of its own, so each player gets other dates for these events.
+            MpCompat.harmony.Patch(AccessTools.DeclaredPropertyGetter("MoreFactionInteraction.MapComponent_GoodWillTrader:NextFactionInteraction"),
+                transpiler: new HarmonyMethod(typeof(MoreFactionInteraction), nameof(ReplaceFactionHashCode)));
         }
+
+        private static IEnumerable<CodeInstruction> ReplaceFactionHashCode(IEnumerable<CodeInstruction> instr, MethodBase baseMethod)
+        {
+            var target = AccessTools.DeclaredMethod(typeof(object), nameof(GetHashCode));
+            var replacement = MpMethodUtil.MethodOf(GetFactionHashSameOnAllClients);
+
+            return instr.ReplaceMethod(target, replacement, baseMethod, expectedReplacements: 1);
+        }
+
+        private static int GetFactionHashSameOnAllClients(Faction faction)
+            => MP.IsInMultiplayer ? faction.loadID.HashOffset() : faction.GetHashCode();
     }
 }
