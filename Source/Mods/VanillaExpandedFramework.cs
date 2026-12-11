@@ -199,6 +199,10 @@ namespace Multiplayer.Compat
             MpCompat.harmony.Patch(AccessTools.DeclaredPropertyGetter("VEF.Weapons.ExpandableProjectile:StartingPosition"),
                 prefix: new HarmonyMethod(typeof(VanillaExpandedFramework), nameof(PreStartingPositionGetter)),
                 postfix: new HarmonyMethod(typeof(VanillaExpandedFramework), nameof(PostStartingPositionGetter)));
+
+            // ExpandableProjectile (VEF flamethrowers and beam weapons) takes its tick rate from the map that the local player views.
+            // Players who view different maps would tick it at different rates. With the projectile's own map it ticks every tick.
+            PatchingUtilities.ReplaceCurrentMapUsage(AccessTools.DeclaredPropertyGetter("VEF.Weapons.ExpandableProjectile:UpdateRateTicks"));
         }
 
         private static void PreStartingPositionGetter(Vector3 ___startingPosition, bool ___pawnMoved, ref (Vector3, bool)? __state)
