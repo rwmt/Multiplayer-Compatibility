@@ -195,6 +195,9 @@ namespace Multiplayer.Compat
             ]);
 
             MpCompat.RegisterLambdaMethod("VEF.Weapons.CompLaserCapacitor", "CompGetGizmosExtra", 1);
+            // Syncs the weapon mode switch, like low or high power of a coilgun.
+            // Every gizmo of the switch calls this setter.
+            MP.RegisterSyncMethod(AccessTools.DeclaredPropertySetter("VEF.Weapons.CompMultiVerbWeapon:ActiveVerb"));
 
             MpCompat.harmony.Patch(AccessTools.DeclaredPropertyGetter("VEF.Weapons.ExpandableProjectile:StartingPosition"),
                 prefix: new HarmonyMethod(typeof(VanillaExpandedFramework), nameof(PreStartingPositionGetter)),
