@@ -20,7 +20,13 @@ namespace Multiplayer.Compat
             var type = AccessTools.TypeByName("VanillaVehiclesExpanded.GarageDoor");
 
             // Open (0), close (2), and cancel (1, 3)
-            MpCompat.RegisterLambdaDelegate(type, "GetDoorGizmos", 0, 1, 2, 3);
+            var doorGizmos = MpCompat.RegisterLambdaDelegate(type, "GetDoorGizmos", 0, 1, 2, 3);
+            // The cancel gizmos remove the designation that existed when the gizmo was drawn.
+            // It can be gone when the command executes (a pawn started to open the door, or
+            // another player cancelled it), and RemoveDesignation(null) throws. Skip the
+            // command in that case.
+            doorGizmos[1].CancelIfFieldsNull("openDesignation");
+            doorGizmos[3].CancelIfFieldsNull("closeDesignation");
 
             // Open/close gizmo from GarageAutoDoor
             MP.RegisterSyncMethod(type, "StartOpening");
