@@ -3,6 +3,7 @@ using System.Collections;
 using HarmonyLib;
 using Multiplayer.API;
 using Verse;
+using Verse.Profile;
 
 namespace Multiplayer.Compat
 {
@@ -54,6 +55,38 @@ namespace Multiplayer.Compat
             }
 
             #endregion
+
+            #region Large fire set
+
+            {
+                var field = AccessTools.DeclaredField("VFETribals.LargeFire:largeFires");
+                largeFiresField = AccessTools.StaticFieldRefAccess<object>(field);
+                largeFiresClearMethod = MethodInvoker.GetHandler(AccessTools.DeclaredMethod(field.FieldType, "Clear"));
+            }
+
+            #endregion
+        }
+
+        #endregion
+
+        #region Large fire set
+
+        // LargeFire
+        private static AccessTools.FieldRef<object> largeFiresField;
+        private static FastInvokeHandler largeFiresClearMethod;
+
+        [MpCompatPostfix(typeof(MemoryUtility), nameof(MemoryUtility.ClearAllMapsAndWorld))]
+        private static void ClearLargeFires()
+        {
+            // LargeFire adds itself to a static set in SpawnSetup and removes itself
+            // in DeSpawn/Destroy. When a game is unloaded (loading a save, MP join points,
+            // rejoins), the old fires are never despawned and stay in the set. They still
+            // report a map (map index), so WorkGiver_ManageLargeFire offers them as work.
+            // This happens only to the players who had the old game loaded, as players
+            // who just joined have an empty set. Clear the set before the next game loads.
+            var largeFires = largeFiresField();
+            if (largeFires != null)
+                largeFiresClearMethod(largeFires);
         }
 
         #endregion
